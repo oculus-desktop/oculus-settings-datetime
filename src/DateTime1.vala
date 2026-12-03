@@ -24,6 +24,10 @@ interface DateTime.DateTime1 : Object {
     public abstract bool LocalRTC {public get;}
     public abstract bool CanNTP {public get;}
     public abstract bool NTP {public get;}
+    // True once chronyd (or any NTP service managed by systemd-timedated) has synchronized the clock
+    public abstract bool NTPSynchronized {public get;}
+
+    public abstract string[] list_timezones () throws GLib.Error;
 
     //usec_utc expects number of microseconds since 1 Jan 1970 UTC
     public abstract void set_time (int64 usec_utc, bool relative, bool user_interaction) throws GLib.Error;

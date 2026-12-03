@@ -36,7 +36,10 @@ public class DateTime.MainView : Switchboard.SettingsPage {
     }
 
     static construct {
-        time_zone_settings = new GLib.Settings ("org.gnome.desktop.datetime");
+        var datetime_schema = SettingsSchemaSource.get_default ().lookup ("org.gnome.desktop.datetime", true);
+        if (datetime_schema != null) {
+            time_zone_settings = new GLib.Settings.full (datetime_schema, null, null);
+        }
     }
 
     construct {
@@ -101,6 +104,15 @@ public class DateTime.MainView : Switchboard.SettingsPage {
             group = network_time_radio
         };
 
+        // Reflects chronyd synchronization as reported by systemd-timedated (NTPSynchronized)
+        var ntp_status_label = new Gtk.Label ("") {
+            halign = START,
+            margin_start = 24,
+            visible = false
+        };
+        ntp_status_label.add_css_class (Granite.STYLE_CLASS_DIM_LABEL);
+        ntp_status_label.add_css_class (Granite.STYLE_CLASS_SMALL_LABEL);
+
         var time_picker = new Granite.TimePicker () {
             hexpand = true
         };
@@ -158,6 +170,7 @@ public class DateTime.MainView : Switchboard.SettingsPage {
         grid.attach (date_time_header, 0, 7, 2);
         grid.attach (network_time_radio, 0, 8, 2);
         grid.attach (manual_time_radio, 0, 9, 2);
+        grid.attach (ntp_status_label, 0, 10, 2);
 
         child = grid;
 
@@ -243,25 +256,47 @@ public class DateTime.MainView : Switchboard.SettingsPage {
 
         setup_time_format.begin ();
 
-        try {
-            datetime1 = Bus.get_proxy_sync (BusType.SYSTEM, "org.freedesktop.timedate1", "/org/freedesktop/timedate1");
+        var updating_ntp = false;
 
-            if (datetime1.CanNTP == false) {
-                network_time_radio.sensitive = false;
-            } else if (datetime1.NTP) {
-                network_time_radio.active = true;
-            }
+        try {
+            datetime1 = Bus.get_proxy_sync (BusType.SYSTEM, "org.freedesktop.timedate1", "/org/freedesktop/timedate1", DBusProxyFlags.GET_INVALIDATED_PROPERTIES);
         } catch (IOError e) {
-            critical (e.message);
+            critical ("Unable to reach systemd-timedated: %s", e.message);
+            datetime1 = null;
+            child.sensitive = false;
+            return;
         }
 
+        // Refresh the NTP controls from systemd-timedated; chronyd.service is started/stopped by timedated itself
+        void update_ntp_state () {
+            updating_ntp = true;
+            if (!datetime1.CanNTP) {
+                network_time_radio.sensitive = false;
+                manual_time_radio.active = true;
+                ntp_status_label.visible = false;
+            } else {
+                network_time_radio.active = datetime1.NTP;
+                manual_time_radio.active = !datetime1.NTP;
+                ntp_status_label.visible = datetime1.NTP;
+                ntp_status_label.label = datetime1.NTPSynchronized ? _("Clock is synchronized with network time") : _("Waiting for network time synchronization…");
+            }
+            updating_ntp = false;
+        }
+
+        update_ntp_state ();
+        ((DBusProxy) datetime1).g_properties_changed.connect (() => update_ntp_state ());
+
         network_time_radio.toggled.connect (() => {
+            if (updating_ntp) {
+                return;
+            }
+
             try {
                 datetime1.SetNTP (network_time_radio.active, true);
                 ct_manager.datetime_has_changed ();
             } catch (Error e) {
-                manual_time_radio.activate ();
                 critical (e.message);
+                update_ntp_state ();
             }
         });
 
@@ -270,28 +305,34 @@ public class DateTime.MainView : Switchboard.SettingsPage {
         network_time_radio.bind_property ("active", manual_time_box, "sensitive", BindingFlags.INVERT_BOOLEAN | BindingFlags.SYNC_CREATE);
         auto_time_zone_radio.bind_property ("active", manual_time_zone_radio, "active", BindingFlags.INVERT_BOOLEAN | BindingFlags.SYNC_CREATE);
 
-        time_zone_settings.bind ("automatic-timezone", auto_time_zone_radio, "active", SettingsBindFlags.DEFAULT);
-        time_zone_settings.bind ("automatic-timezone", time_zone_picker, "sensitive", SettingsBindFlags.INVERT_BOOLEAN);
+        if (time_zone_settings != null) {
+            time_zone_settings.bind ("automatic-timezone", auto_time_zone_radio, "active", SettingsBindFlags.DEFAULT);
+            time_zone_settings.bind ("automatic-timezone", time_zone_picker, "sensitive", SettingsBindFlags.INVERT_BOOLEAN);
 
-        time_zone_settings.bind_with_mapping ("automatic-timezone", auto_time_zone_icon, "state", GET,
-            (value, variant, user_data) => {
-                value.set_string (variant.get_boolean () ? DateTime.SymbolState.ACTIVE : DateTime.SymbolState.DISABLED);
-                return true;
-            }, () => { return null; }, null, null
-        );
+            time_zone_settings.bind_with_mapping ("automatic-timezone", auto_time_zone_icon, "state", GET,
+                (value, variant, user_data) => {
+                    value.set_string (variant.get_boolean () ? DateTime.SymbolState.ACTIVE : DateTime.SymbolState.DISABLED);
+                    return true;
+                }, () => { return null; }, null, null
+            );
 
-        time_zone_settings.bind_with_mapping ("automatic-timezone", auto_time_zone_icon, "css-classes", GET,
-            (value, variant, user_data) => {
-                string[] array = {""};
-                if (variant.get_boolean ()) {
-                    array = {Granite.CssClass.ACCENT, "purple"};
-                }
+            time_zone_settings.bind_with_mapping ("automatic-timezone", auto_time_zone_icon, "css-classes", GET,
+                (value, variant, user_data) => {
+                    string[] array = {""};
+                    if (variant.get_boolean ()) {
+                        array = {Granite.CssClass.ACCENT, "purple"};
+                    }
 
-                value.set_boxed (array);
+                    value.set_boxed (array);
 
-                return true;
-            }, () => { return null; }, null, null
-        );
+                    return true;
+                }, () => { return null; }, null, null
+            );
+        } else {
+            // org.gnome.desktop.datetime (gnome-settings-daemon) not installed
+            auto_time_zone_radio.visible = false;
+            manual_time_zone_radio.active = true;
+        }
     }
 
     private async void setup_time_format () {
