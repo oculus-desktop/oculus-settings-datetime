@@ -28,7 +28,7 @@ public class DateTime.Plug : Switchboard.Plug {
         settings.set ("time", null);
         settings.set ("date", null);
         Object (category: Category.SYSTEM,
-            code_name: "io.elementary.settings.datetime",
+            code_name: "com.oculusdesktop.settings.datetime",
             display_name: _("Date & Time"),
             description: _("Configure date, time, and select time zone"),
             icon: "preferences-system-time",

@@ -61,7 +61,7 @@ public class DateTime.MainView : Switchboard.SettingsPage {
 
         var time_zone_label = new Granite.HeaderLabel (_("Time Zone"));
 
-        var auto_time_zone_icon = new DateTime.Symbol ("/io/elementary/settings/datetime/location.svg") {
+        var auto_time_zone_icon = new DateTime.Symbol ("/com/oculusdesktop/settings/datetime/location.svg") {
             pixel_size = 24
         };
 
