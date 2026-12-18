@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: extra\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-07 20:22+0000\n"
-"PO-Revision-Date: 2026-12-01 19:06+0000\n"
+"PO-Revision-Date: 2026-12-17 14:04+0000\n"
 "Last-Translator: Davit Yedigaryan <davit.yedigaryan.1993@gmail.com>\n"
 "Language-Team: Armenian <https://l10n.elementaryos.org/projects/settings/"
 "datetime-extra/hy/>\n"
@@ -39,7 +39,7 @@ msgstr "Փոքր թարմացումներ"
 
 #: data/datetime.metainfo.xml.in:36
 msgid "Animate location icon"
-msgstr ""
+msgstr "Տեղանքի պատկերակի անիմացիա"
 
 #: data/datetime.metainfo.xml.in:37 data/datetime.metainfo.xml.in:46
 #: data/datetime.metainfo.xml.in:60 data/datetime.metainfo.xml.in:74
