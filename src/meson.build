@@ -6,7 +6,8 @@ plug_files = files(
     'CurrentTimeManager.vala',
     'PantheonAccountsServicePlugin.vala',
     'Widgets/Symbol.vala',
-    'Widgets/TimeZoneGrid.vala'
+    'Widgets/TimeZoneGrid.vala',
+    'Widgets/WeatherBox.vala'
 )
 
 switchboard_dep = dependency('switchboard-3')
@@ -22,6 +23,7 @@ shared_module(
         dependency('gio-2.0'),
         dependency('gobject-2.0'),
         dependency('granite-7'),
+        dependency('gweather4'),
         dependency('gtk4', version: '>=4.20'),
         dependency('libadwaita-1', version: '>=1.4.0'),
         dependency('libical-glib'),

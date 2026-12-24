@@ -5,3 +5,4 @@ src/Parser.vala
 src/Plug.vala
 src/Translations.vala
 src/Widgets/TimeZoneGrid.vala
+src/Widgets/WeatherBox.vala

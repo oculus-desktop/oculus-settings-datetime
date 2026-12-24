@@ -175,6 +175,10 @@ public class DateTime.MainView : Switchboard.SettingsPage {
         child = grid;
 
         var source = SettingsSchemaSource.get_default ();
+        if (source.lookup (DateTime.WeatherBox.SCHEMA, true) != null) {
+            grid.attach (new DateTime.WeatherBox (), 0, 11, 2);
+        }
+
         var schema = source.lookup ("io.elementary.desktop.wingpanel.datetime", true);
 
         GLib.Settings wingpanel_settings = null;
