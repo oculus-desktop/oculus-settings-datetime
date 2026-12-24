@@ -8,10 +8,16 @@
 public class DateTime.WeatherBox : Gtk.Box {
     public const string SCHEMA = "com.oculusdesktop.panel.weather";
 
+    // A city from libgweather, or a US town from the Census list, which has only coordinates
     private class Place : Object {
         public string label { get; set; }
+        public string name;
+        public double latitude;
+        public double longitude;
         public GWeather.Location? location;
     }
+
+    private const string CENSUS_PLACES = "/com/oculusdesktop/settings/datetime/us-places.tsv";
 
     private GLib.Settings settings;
     private Gtk.DropDown place_dropdown;
@@ -94,18 +100,27 @@ public class DateTime.WeatherBox : Gtk.Box {
                 return;
             }
 
+            var location = place.location;
+            // Towns become locations only once picked; there are tens of thousands of them
+            if (location == null && place.name != null) {
+                location = new GWeather.Location.detached (place.name, null, place.latitude, place.longitude);
+            }
+
             settings.set_value ("location", new Variant.maybe (
                 VariantType.VARIANT,
-                place.location == null ? null : new Variant.variant (place.location.serialize ())
+                location == null ? null : new Variant.variant (location.serialize ())
             ));
         });
     }
 
     private void fill_places () {
         var cities = new GLib.List<Place> ();
+        var towns = new GenericSet<string> (str_hash, str_equal);
+        load_towns (ref cities, towns);
+
         var world = GWeather.Location.get_world ();
         if (world != null) {
-            collect (world, ref cities);
+            collect (world, towns, ref cities);
         }
 
         cities.sort ((a, b) => a.label.collate (b.label));
@@ -120,18 +135,67 @@ public class DateTime.WeatherBox : Gtk.Box {
         filling = false;
     }
 
-    private static void collect (GWeather.Location location, ref GLib.List<Place> cities) {
+    private static void load_towns (ref GLib.List<Place> cities, GenericSet<string> towns) {
+        try {
+            var bytes = resources_lookup_data (CENSUS_PLACES, ResourceLookupFlags.NONE);
+            var builder = new StringBuilder ();
+            builder.append_len ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+
+            var country = _("United States");
+            foreach (unowned var line in builder.str.split ("\n")) {
+                var fields = line.split ("\t");
+                if (fields.length != 4) {
+                    continue;
+                }
+
+                towns.add ("%s\t%s".printf (fields[0], fields[1]));
+                cities.prepend (new Place () {
+                    label = "%s, %s, %s".printf (fields[0], fields[1], country),
+                    name = fields[0],
+                    latitude = double.parse (fields[2]),
+                    longitude = double.parse (fields[3])
+                });
+            }
+        } catch (Error e) {
+            warning ("Could not read the list of towns: %s", e.message);
+        }
+    }
+
+    // libgweather's cities are kept for everywhere the town list does not have them
+    private static void collect (GWeather.Location location, GenericSet<string> towns, ref GLib.List<Place> cities) {
         if (location.get_level () == GWeather.LocationLevel.CITY) {
-            string[] parts = { location.get_name () };
+            string? state = null;
+            string? country = null;
             for (var parent = location.get_parent (); parent != null; parent = parent.get_parent ()) {
                 var level = parent.get_level ();
-                if (level == GWeather.LocationLevel.ADM1 || level == GWeather.LocationLevel.COUNTRY) {
-                    parts += parent.get_name ();
+                if (level == GWeather.LocationLevel.ADM1) {
+                    state = parent.get_name ();
+                } else if (level == GWeather.LocationLevel.COUNTRY) {
+                    country = parent.get_name ();
                 }
             }
 
+            var name = location.get_name ();
+            var code = location.get_country ();
+            if (code == "US" && state != null && towns.contains ("%s\t%s".printf (name, state))) {
+                return;
+            }
+
+            string[] parts = { name };
+            if (state != null) {
+                parts += state;
+            }
+            if (country != null) {
+                parts += country;
+            }
+
+            double latitude, longitude;
+            location.get_coords (out latitude, out longitude);
             cities.prepend (new Place () {
                 label = string.joinv (", ", parts),
+                name = name,
+                latitude = latitude,
+                longitude = longitude,
                 location = location
             });
             return;
@@ -139,7 +203,7 @@ public class DateTime.WeatherBox : Gtk.Box {
 
         GWeather.Location? child = null;
         while ((child = location.next_child (child)) != null) {
-            collect (child, ref cities);
+            collect (child, towns, ref cities);
         }
     }
 
@@ -155,12 +219,27 @@ public class DateTime.WeatherBox : Gtk.Box {
             return;
         }
 
+        // A libgweather city chosen before may now be listed as its Census town, at slightly
+        // different coordinates: take the closest entry of the same name
+        double latitude, longitude;
+        location.get_coords (out latitude, out longitude);
+        uint best = 0;
+        var best_distance = 0.3;
         for (uint i = 1; i < places.get_n_items (); i++) {
             var place = (Place) places.get_item (i);
-            if (place.location.equal (location)) {
-                place_dropdown.selected = i;
-                return;
+            if (place.name != location.get_name ()) {
+                continue;
             }
+
+            var distance = Math.fabs (place.latitude - latitude) + Math.fabs (place.longitude - longitude);
+            if (distance < best_distance) {
+                best = i;
+                best_distance = distance;
+            }
+        }
+
+        if (best != 0) {
+            place_dropdown.selected = best;
         }
     }
 }

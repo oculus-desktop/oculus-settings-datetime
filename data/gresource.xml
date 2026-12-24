@@ -2,5 +2,6 @@
 <gresources>
   <gresource prefix="/com/oculusdesktop/settings/datetime">
     <file compressed="true" preprocess="xml-stripblanks">location.svg</file>
+    <file compressed="true">us-places.tsv</file>
   </gresource>
 </gresources>
