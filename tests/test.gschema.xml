@@ -1,0 +1,25 @@
+<!-- Just the keys the page uses, so that the test does not depend on what is installed -->
+<schemalist>
+  <enum id="test.ClockFormat">
+    <value nick="24h" value="0"/>
+    <value nick="12h" value="1"/>
+  </enum>
+  <schema id="org.gnome.desktop.interface" path="/org/gnome/desktop/interface/">
+    <key name="clock-format" enum="test.ClockFormat"><default>'24h'</default></key>
+  </schema>
+  <schema id="org.gnome.desktop.datetime" path="/org/gnome/desktop/datetime/">
+    <key name="automatic-timezone" type="b"><default>false</default></key>
+  </schema>
+  <schema id="io.elementary.desktop.wingpanel.datetime" path="/io/elementary/desktop/wingpanel/datetime/">
+    <key name="clock-format" type="s"><default>'24h'</default></key>
+    <key name="clock-show-date" type="b"><default>true</default></key>
+    <key name="clock-show-weekday" type="b"><default>true</default></key>
+    <key name="clock-show-seconds" type="b"><default>false</default></key>
+    <key name="show-weeks" type="b"><default>false</default></key>
+  </schema>
+  <schema id="com.oculusdesktop.panel.weather" path="/com/oculusdesktop/panel/weather/">
+    <key name="enabled" type="b"><default>false</default></key>
+    <key name="alert-notifications" type="b"><default>false</default></key>
+    <key name="location" type="mv"><default>nothing</default></key>
+  </schema>
+</schemalist>
