@@ -31,7 +31,8 @@ public class DateTime.MainView : Switchboard.SettingsPage {
     public MainView () {
         Object (
             icon: new ThemedIcon ("preferences-system-time"),
-            title: _("Date & Time")
+            title: _("Date & Time"),
+            description: _("Set the time zone and clock, and how they appear in the panel.")
         );
     }
 
