@@ -83,11 +83,73 @@ Gtk.Window show (Gtk.Widget child) {
     return window;
 }
 
+/* The plug the cases ask, fresh for each, with the fakes and settings as they start out */
+DateTime.Plug? plug;
+
+void plug_up (void* fixture) {
+    FakeTimedate.can_ntp = true;
+    FakeTimedate.ntp = true;
+    FakeTimedate.synchronized = false;
+    FakeTimedate.zone = "Europe/London";
+    FakeTimedate.taken ();
+    FakeUser.format = "12h";
+    foreach (unowned var id in new string[] {
+        "io.elementary.desktop.wingpanel.datetime", "org.gnome.desktop.interface", "org.gnome.desktop.datetime"
+    }) {
+        reset_all (new Settings (id));
+    }
+
+    plug = new DateTime.Plug ();
+}
+
+void plug_down (void* fixture) {
+    /* GLib also calls this for a case that a filtered run leaves out, which was never set up */
+    if (plug == null) {
+        return;
+    }
+
+    destroy_windows ();
+    plug = null;
+}
+
+void reset_all (Settings settings) {
+    foreach (unowned var key in settings.settings_schema.list_keys ()) {
+        settings.reset (key);
+    }
+}
+
+void destroy_windows () {
+    var toplevels = Gtk.Window.get_toplevels ();
+    Gtk.Window[] open = {};
+    for (uint i = 0; i < toplevels.get_n_items (); i++) {
+        open += (Gtk.Window) toplevels.get_item (i);
+    }
+
+    foreach (unowned var window in open) {
+        window.destroy ();
+    }
+}
+
+bool weather_is_up = false;
+
+void weather_up (void* fixture) {
+    reset_all (new Settings (DateTime.WeatherBox.SCHEMA));
+    weather_is_up = true;
+}
+
+void weather_down (void* fixture) {
+    if (!weather_is_up) {
+        return;
+    }
+
+    weather_is_up = false;
+    destroy_windows ();
+}
+
 void test_page () {
-    var plug = new DateTime.Plug ();
     var page = plug.get_widget ();
     assert_true (page == plug.get_widget ());
-    var window = show (page);
+    show (page);
     var panel_clock = new Settings ("io.elementary.desktop.wingpanel.datetime");
 
     // The person's own format comes from AccountsService
@@ -192,12 +254,9 @@ void test_page () {
     FakeTimedate.can_ntp = false;
     FakeTimedate.announce ();
     wait_until (() => !automatic.sensitive);
-
-    window.destroy ();
 }
 
 void test_search () {
-    var plug = new DateTime.Plug ();
     Gee.TreeMap<string, string>? results = null;
     plug.search.begin ("", (obj, res) => results = plug.search.end (res));
     wait_until (() => results != null);
@@ -256,7 +315,7 @@ void test_weather () {
 
     // The chosen town is selected again next time
     var again = new DateTime.WeatherBox ();
-    var other = show (again);
+    show (again);
     var reopened = (Gtk.DropDown) find_all (again, typeof (Gtk.DropDown))[0];
     wait_until (() => reopened.selected == town);
 
@@ -264,7 +323,6 @@ void test_weather () {
     reopened.selected = 0;
     settings.get ("location", "mv", out stored);
     assert_null (stored);
-    other.destroy ();
 }
 
 int main (string[] args) {
@@ -292,11 +350,15 @@ int main (string[] args) {
     Adw.init ();
 
     if (area == "page") {
-        Test.add_func ("/datetime/page", test_page);
-        Test.add_func ("/datetime/search", test_search);
+        var suite = new TestSuite ("plug");
+        suite.add (new TestCase ("page", plug_up, (fixture) => test_page (), plug_down));
+        suite.add (new TestCase ("search", plug_up, (fixture) => test_search (), plug_down));
+        TestSuite.get_root ().add_suite ((owned) suite);
         Test.add_func ("/datetime/parser", test_parser);
     } else {
-        Test.add_func ("/datetime/weather", test_weather);
+        var suite = new TestSuite ("datetime");
+        suite.add (new TestCase ("weather", weather_up, (fixture) => test_weather (), weather_down));
+        TestSuite.get_root ().add_suite ((owned) suite);
     }
 
     var result = Test.run ();
