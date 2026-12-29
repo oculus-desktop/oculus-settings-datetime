@@ -74,8 +74,8 @@ public class DateTime.MainView : Switchboard.SettingsPage {
             halign = Gtk.Align.START,
             wrap = true
         };
-        auto_time_zone_hint.add_css_class (Granite.STYLE_CLASS_DIM_LABEL);
-        auto_time_zone_hint.add_css_class (Granite.STYLE_CLASS_SMALL_LABEL);
+        auto_time_zone_hint.add_css_class ("dim-label");
+        auto_time_zone_hint.add_css_class ("small-label");
 
         var auto_time_zone_radio = new Gtk.CheckButton ();
 
@@ -111,8 +111,8 @@ public class DateTime.MainView : Switchboard.SettingsPage {
             margin_start = 24,
             visible = false
         };
-        ntp_status_label.add_css_class (Granite.STYLE_CLASS_DIM_LABEL);
-        ntp_status_label.add_css_class (Granite.STYLE_CLASS_SMALL_LABEL);
+        ntp_status_label.add_css_class ("dim-label");
+        ntp_status_label.add_css_class ("small-label");
 
         var time_picker = new Granite.TimePicker () {
             hexpand = true

@@ -11,7 +11,7 @@ You'll need the following dependencies:
 * libgranite-7-dev
 * libgtk-4-dev >=4.20
 * libical-dev
-* libswitchboard-3-dev
+* liborbylissettings-dev
 * meson
 * valac
 

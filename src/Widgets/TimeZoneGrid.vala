@@ -110,7 +110,7 @@ public class DateTime.TimeZoneGrid : Gtk.Box {
             hexpand = true,
             use_markup = true
         };
-        time.add_css_class (Granite.STYLE_CLASS_DIM_LABEL);
+        time.add_css_class ("dim-label");
 
         var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         box.append (title);
